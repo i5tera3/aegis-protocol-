@@ -1,0 +1,13 @@
+[build]
+builder = "NIXPACKS"
+buildCommand = "cd packages/keeper && npm install && npm run build"
+
+[deploy]
+startCommand = "cd packages/keeper && npm start"
+restartPolicyType = "ON_FAILURE"
+restartPolicyMaxRetries = 5
+
+[healthcheck]
+httpPath = "/health"
+intervalSeconds = 30
+timeoutSeconds = 5

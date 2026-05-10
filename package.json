@@ -1,0 +1,23 @@
+{
+  "name": "aegis-protocol",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "packages/frontend",
+    "packages/keeper"
+  ],
+  "overrides": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "scripts": {
+    "frontend:dev": "cd packages/frontend && npm run dev",
+    "frontend:build": "cd packages/frontend && npm run build",
+    "keeper:dev": "cd packages/keeper && npm run dev",
+    "keeper:build": "cd packages/keeper && npm run build",
+    "program:build": "cd aegis_protocol && cargo build-sbf",
+    "program:test": "cd aegis_protocol && npm install && anchor test",
+    "program:deploy:devnet": "cd aegis_protocol && anchor deploy --provider.cluster devnet",
+    "install:all": "npm install && cd packages/frontend && npm install && cd ../keeper && npm install && cd ../../aegis_protocol && npm install"
+  }
+}

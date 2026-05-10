@@ -1,0 +1,259 @@
+{
+  "address": "6MidxfhTM5RXSJbD4mp6p7Mhdo6wgtEyJuhQ5CLC2Q3y",
+  "metadata": {
+    "name": "aegis_protocol",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Aegis Protocol — automated liquidation protection for Kamino Finance"
+  },
+  "instructions": [
+    {
+      "name": "initialize_global",
+      "discriminator": [44, 238, 77, 253, 76, 182, 192, 162],
+      "accounts": [
+        { "name": "global_config", "writable": true, "pda": { "seeds": [{ "kind": "const", "value": [103,108,111,98,97,108] }] } },
+        { "name": "authority", "writable": true, "signer": true },
+        { "name": "system_program", "address": "11111111111111111111111111111111" }
+      ],
+      "args": [
+        { "name": "keeper", "type": "pubkey" },
+        { "name": "fee_receiver", "type": "pubkey" },
+        { "name": "fee_bps", "type": "u16" }
+      ]
+    },
+    {
+      "name": "register_protection",
+      "discriminator": [132, 228, 9, 201, 91, 111, 240, 62],
+      "accounts": [
+        { "name": "global_config", "pda": { "seeds": [{ "kind": "const", "value": [103,108,111,98,97,108] }] } },
+        {
+          "name": "protection_config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              { "kind": "const", "value": [112,114,111,116,101,99,116,105,111,110] },
+              { "kind": "account", "path": "owner" },
+              { "kind": "arg", "path": "kamino_obligation" }
+            ]
+          }
+        },
+        { "name": "owner", "writable": true, "signer": true },
+        {
+          "name": "kamino_obligation_account",
+          "docs": ["CHECK: key equality enforced by constraint; owner enforced in handler"]
+        },
+        { "name": "system_program", "address": "11111111111111111111111111111111" }
+      ],
+      "args": [
+        { "name": "kamino_obligation", "type": "pubkey" },
+        { "name": "health_threshold", "type": "u64" },
+        { "name": "protection_mode", "type": { "defined": { "name": "ProtectionMode" } } },
+        { "name": "repay_pct", "type": "u8" },
+        { "name": "notification_only", "type": "bool" }
+      ]
+    },
+    {
+      "name": "update_protection",
+      "discriminator": [219, 200, 128, 97, 157, 191, 113, 53],
+      "accounts": [
+        { "name": "global_config", "pda": { "seeds": [{ "kind": "const", "value": [103,108,111,98,97,108] }] } },
+        {
+          "name": "protection_config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              { "kind": "const", "value": [112,114,111,116,101,99,116,105,111,110] },
+              { "kind": "account", "path": "owner" },
+              { "kind": "account", "path": "protection_config.kamino_obligation" }
+            ]
+          }
+        },
+        { "name": "owner", "signer": true }
+      ],
+      "args": [
+        { "name": "health_threshold", "type": "u64" },
+        { "name": "protection_mode", "type": { "defined": { "name": "ProtectionMode" } } },
+        { "name": "repay_pct", "type": "u8" },
+        { "name": "notification_only", "type": "bool" }
+      ]
+    },
+    {
+      "name": "deactivate_protection",
+      "discriminator": [177, 244, 60, 189, 15, 200, 36, 189],
+      "accounts": [
+        { "name": "global_config", "pda": { "seeds": [{ "kind": "const", "value": [103,108,111,98,97,108] }] } },
+        {
+          "name": "protection_config",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              { "kind": "const", "value": [112,114,111,116,101,99,116,105,111,110] },
+              { "kind": "account", "path": "owner" },
+              { "kind": "account", "path": "protection_config.kamino_obligation" }
+            ]
+          }
+        },
+        { "name": "owner", "signer": true }
+      ],
+      "args": []
+    },
+    {
+      "name": "record_protection_event",
+      "discriminator": [65, 28, 136, 203, 231, 99, 218, 70],
+      "accounts": [
+        { "name": "global_config", "writable": true, "pda": { "seeds": [{ "kind": "const", "value": [103,108,111,98,97,108] }] } },
+        { "name": "protection_config", "writable": true, "pda": { "seeds": [{ "kind": "const", "value": [112,114,111,116,101,99,116,105,111,110] }, { "kind": "account", "path": "protection_config.owner" }, { "kind": "account", "path": "protection_config.kamino_obligation" }] } },
+        { "name": "protection_event", "writable": true, "pda": { "seeds": [{ "kind": "const", "value": [101,118,101,110,116] }, { "kind": "account", "path": "protection_config.owner" }] } },
+        { "name": "keeper", "writable": true, "signer": true },
+        { "name": "system_program", "address": "11111111111111111111111111111111" }
+      ],
+      "args": [
+        { "name": "health_before", "type": "u64" },
+        { "name": "health_after", "type": "u64" },
+        { "name": "amount_protected", "type": "u64" },
+        { "name": "fee_charged", "type": "u64" },
+        { "name": "dflow_savings_bps", "type": "u16" }
+      ]
+    },
+    {
+      "name": "demo_record_event",
+      "discriminator": [15, 73, 53, 217, 106, 194, 108, 63],
+      "accounts": [
+        {
+          "name": "demo_event",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              { "kind": "const", "value": [100, 101, 109, 111, 45, 101, 118, 101, 110, 116] },
+              { "kind": "account", "path": "signer" }
+            ]
+          }
+        },
+        { "name": "signer", "writable": true, "signer": true },
+        { "name": "system_program", "address": "11111111111111111111111111111111" }
+      ],
+      "args": [
+        { "name": "event_id",         "type": "u64"    },
+        { "name": "obligation",       "type": "pubkey" },
+        { "name": "health_before",    "type": "u64"    },
+        { "name": "health_after",     "type": "u64"    },
+        { "name": "amount_protected", "type": "u64"    }
+      ]
+    },
+    {
+      "name": "emergency_pause",
+      "discriminator": [29, 64, 249, 89, 230, 240, 171, 229],
+      "accounts": [
+        { "name": "global_config", "writable": true, "pda": { "seeds": [{ "kind": "const", "value": [103,108,111,98,97,108] }] } },
+        { "name": "authority", "signer": true }
+      ],
+      "args": [{ "name": "paused", "type": "bool" }]
+    },
+    {
+      "name": "collect_fees",
+      "discriminator": [164, 152, 207, 99, 30, 186, 19, 182],
+      "accounts": [
+        { "name": "global_config", "pda": { "seeds": [{ "kind": "const", "value": [103,108,111,98,97,108] }] } },
+        { "name": "authority", "signer": true },
+        { "name": "fee_receiver", "writable": true },
+        { "name": "system_program", "address": "11111111111111111111111111111111" }
+      ],
+      "args": [{ "name": "new_fee_bps", "type": { "option": "u16" } }]
+    }
+  ],
+  "accounts": [
+    { "name": "GlobalConfig",          "discriminator": [149,   8, 156, 202, 160, 252, 176, 217] },
+    { "name": "UserProtectionConfig",  "discriminator": [176,  34, 115, 114, 185, 189, 220, 177] },
+    { "name": "ProtectionEvent",       "discriminator": [ 54, 208, 166,  44,  14,  75,  62, 211] }
+  ],
+  "events": [
+    { "name": "GlobalInitialized",      "discriminator": [100,  11, 217, 107,  80,  62, 224, 188] },
+    { "name": "ProtectionRegistered",   "discriminator": [123,  41, 200, 171,  72,  25,  60, 196] },
+    { "name": "ProtectionUpdated",      "discriminator": [130,  90,  79, 200,  63,  88, 163,  41] },
+    { "name": "ProtectionDeactivated",  "discriminator": [ 87, 114,  56,  90, 230,  26, 111, 145] },
+    { "name": "ProtectionExecuted",     "discriminator": [ 51, 222, 183, 129,  37, 228, 113,  74] },
+    { "name": "PauseStateChanged",      "discriminator": [ 24, 179, 218,  61,  44, 114,  51, 200] },
+    { "name": "FeesUpdated",            "discriminator": [200,  74,  91, 130,  41, 178,   8,  56] }
+  ],
+  "errors": [
+    { "code": 6000, "name": "ThresholdOutOfRange",      "msg": "Health threshold must be between 1.1x and 2.0x (11000-20000)" },
+    { "code": 6001, "name": "RepayPctOutOfRange",        "msg": "Repay percentage must be between 1 and 50" },
+    { "code": 6002, "name": "ProtectionNotActive",       "msg": "Protection config is not active" },
+    { "code": 6003, "name": "ProtectionAlreadyActive",   "msg": "Protection config is already active" },
+    { "code": 6004, "name": "UnauthorizedKeeper",        "msg": "Caller is not the authorized keeper" },
+    { "code": 6005, "name": "UnauthorizedAuthority",     "msg": "Caller is not the protocol authority" },
+    { "code": 6006, "name": "ProtocolPaused",            "msg": "Protocol is currently paused" },
+    { "code": 6007, "name": "InvalidHealthValues",       "msg": "Health ratio values are invalid" },
+    { "code": 6008, "name": "ZeroAmount",                "msg": "Amount protected must be greater than zero" },
+    { "code": 6009, "name": "FeeBpsOutOfRange",          "msg": "Fee basis points must be <= 500 (5%)" },
+    { "code": 6010, "name": "InvalidObligation",         "msg": "Account is not owned by the Kamino lending program" }
+  ],
+  "types": [
+    {
+      "name": "ProtectionMode",
+      "type": {
+        "kind": "enum",
+        "variants": [
+          { "name": "NotifyOnly" },
+          { "name": "PartialRepay" }
+        ]
+      }
+    },
+    {
+      "name": "GlobalConfig",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          { "name": "authority",             "type": "pubkey" },
+          { "name": "keeper",                "type": "pubkey" },
+          { "name": "fee_receiver",          "type": "pubkey" },
+          { "name": "fee_bps",              "type": "u16"    },
+          { "name": "total_users",          "type": "u32"    },
+          { "name": "total_protections",    "type": "u64"    },
+          { "name": "total_value_protected","type": "u64"    },
+          { "name": "is_paused",            "type": "bool"   },
+          { "name": "bump",                 "type": "u8"     }
+        ]
+      }
+    },
+    {
+      "name": "UserProtectionConfig",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          { "name": "owner",              "type": "pubkey" },
+          { "name": "kamino_obligation",  "type": "pubkey" },
+          { "name": "health_threshold",   "type": "u64"    },
+          { "name": "protection_mode",    "type": { "defined": { "name": "ProtectionMode" } } },
+          { "name": "repay_pct",          "type": "u8"     },
+          { "name": "notification_only",  "type": "bool"   },
+          { "name": "is_active",          "type": "bool"   },
+          { "name": "created_at",         "type": "i64"    },
+          { "name": "last_triggered",     "type": "i64"    },
+          { "name": "trigger_count",      "type": "u32"    },
+          { "name": "bump",               "type": "u8"     }
+        ]
+      }
+    },
+    {
+      "name": "ProtectionEvent",
+      "type": {
+        "kind": "struct",
+        "fields": [
+          { "name": "user",              "type": "pubkey" },
+          { "name": "obligation",        "type": "pubkey" },
+          { "name": "health_before",     "type": "u64"    },
+          { "name": "health_after",      "type": "u64"    },
+          { "name": "amount_protected",  "type": "u64"    },
+          { "name": "fee_charged",       "type": "u64"    },
+          { "name": "dflow_savings_bps", "type": "u16"    },
+          { "name": "protection_mode",   "type": { "defined": { "name": "ProtectionMode" } } },
+          { "name": "keeper",            "type": "pubkey" },
+          { "name": "timestamp",         "type": "i64"    },
+          { "name": "slot",              "type": "u64"    },
+          { "name": "bump",              "type": "u8"     }
+        ]
+      }
+    }
+  ]
+}

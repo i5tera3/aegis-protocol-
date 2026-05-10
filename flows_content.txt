@@ -1,0 +1,292 @@
+AEGIS PROTOCOL
+EXECUTABLE SYSTEM FLOWS
+User Action → Transaction → On-Chain State → Visible Result
+v1.0  |  Frontier Hackathon  |  Solana Mainnet
+01  
+USER ACTION MAP
+Every feature maps: USER ACTION → TRANSACTION → ON-CHAIN STATE → VISIBLE RESULT
+A1
+  —  Register Protection
+ACTION
+Set threshold slider (1.1–2.0x), select mode (Notify / Partial Repay), set repay % (10–50%)
+TRIGGER
+Click "Activate Protection" → Solflare signing prompt
+TRANSACTION
+register_protection(threshold, mode, repay_pct) → creates UserProtectionConfig PDA
+        seeds: [b"protection", wallet_pubkey, obligation_pubkey]
+STATE CHANGE
+New on-chain account: UserProtectionConfig { is_active: true, threshold, mode, repay_pct }
+        GlobalConfig.total_users += 1
+VISIBLE RESULT
+Position card: green shield badge "Protected"
+Keeper adds obligation to active monitor list
+A2
+  —  Update Protection
+ACTION
+Modify threshold or repay % in protection modal
+TRIGGER
+Click "Save Changes" → Solflare signing prompt
+TRANSACTION
+update_protection(new_threshold, new_mode, new_repay_pct)
+        Mutates existing UserProtectionConfig PDA in place
+STATE CHANGE
+UserProtectionConfig fields updated on-chain (same PDA, new values)
+VISIBLE RESULT
+Threshold marker on health gauge moves to new position
+Keeper updates monitoring params for this obligation
+A3
+  —  Deactivate Protection
+ACTION
+Click "Remove Protection" → confirm dialog
+TRIGGER
+Confirm button click → Solflare signing prompt
+TRANSACTION
+deactivate_protection()
+        Sets UserProtectionConfig.is_active = false
+STATE CHANGE
+UserProtectionConfig.is_active = false on-chain
+        Keeper drops obligation from monitor set
+VISIBLE RESULT
+Shield badge removed from position card
+"Unprotected" state restored — no further automation
+A4
+  —  Keeper Executes Protection [AUTOMATED — NO USER INPUT]
+ACTION
+None. Keeper monitors 24/7.
+TRIGGER
+Quicknode Stream price webhook → health ratio recalculated below threshold
+TRANSACTION
+ATOMIC 3-INSTRUCTION TRANSACTION:
+        [1] DFlow swap: collateral_mint → USDC (MEV-protected route)
+        [2] Kamino repay_obligation_liquidity(amount)
+        [3] Aegis record_protection_event(health_before, health_after, amount, fee)
+STATE CHANGE
+Kamino obligation.borrows reduced → health ratio increases
+        New ProtectionEvent PDA created on-chain
+        GlobalConfig: total_protections += 1, total_value_protected += amount
+        UserProtectionConfig: last_triggered = now, trigger_count += 1
+VISIBLE RESULT
+Health gauge animates: 1.37 → 1.68 (smooth transition)
+        Activity feed: new entry with delta + DFlow savings
+        Solflare push notification delivered to user mobile
+A5
+  —  Keeper Sends Notify-Only Alert [AUTOMATED]
+ACTION
+None. User chose Notify mode at setup.
+TRIGGER
+Quicknode Stream → health < threshold → cfg.notification_only = true
+TRANSACTION
+No on-chain tx yet.
+        Keeper constructs pre-built protection tx → encodes as Solflare Blink URL
+        Sends push notification to user Solflare mobile
+STATE CHANGE
+No state change until user taps and signs
+        On user tap: same as A4 but user-signed
+VISIBLE RESULT
+Solflare notification: "Health: 1.35 — tap to protect [1 tap]"
+        User taps → Solflare opens pre-built tx → user sees simulation → signs
+02  
+INTEGRATION DEPTH CHECK
+PARTNER: KAMINO
+SPECIFIC USE
+Read ObligationState (collateral, borrows, LTV, health, liq threshold)
+                    Execute repay_obligation_liquidity CPI instruction
+WHY REQUIRED
+Positions to protect ARE Kamino obligations. Zero alternative.
+                    Repay instruction only exists on Kamino Lending program.
+BREAKS IF REMOVED
+100% of product dies. Nothing to monitor. Nothing to execute.
+DEPTH VERDICT
+LOAD-BEARING — removing breaks the entire product
+PARTNER: QUICKNODE
+SPECIFIC USE
+Premium RPC: sub-50ms position reads
+                    Streams: real-time Pyth oracle account webhooks (<1s latency)
+                    WebSocket: 3-second frontend health ratio refresh
+WHY REQUIRED
+SOL can drop 10% in under 2 minutes. Public RPC = 500ms+ + rate limited.
+                    Standard polling = 15-30s detection window = too late.
+                    Streams webhook = sub-second detection = protection fires before cascade.
+BREAKS IF REMOVED
+Detection latency increases 20–30x. Fast liquidation cascades go undetected.
+                    Frontend becomes stale. Real-time value proposition destroyed.
+DEPTH VERDICT
+LOAD-BEARING — speed of Aegis depends entirely on Quicknode infrastructure
+PARTNER: DFLOW
+SPECIFIC USE
+MEV-protected swap routing: collateral → USDC for every protection execution
+                    Comparative quote vs standard AMM: "Saved $X" displayed per event
+                    Pre-fund widget: users swap any SPL token → USDC inside Aegis
+WHY REQUIRED
+Protection swaps execute during liquidation cascades — peak front-running.
+                    DFlow private orderflow = MEV-resistant execution = trustworthy protection.
+                    "Saved $X vs standard" is the only concrete, per-event proof of integration.
+                    RULE: DFlow is the only path for protective swaps (no silent Jupiter fallback).
+BREAKS IF REMOVED
+Protective swaps become front-runnable.
+                    Per-event savings proof disappears. Integration becomes cosmetic.
+DEPTH VERDICT
+EXECUTION-CRITICAL — must be only swap path, not optional
+PARTNER: SOLFLARE
+SPECIFIC USE
+Wallet adapter + transaction signing
+                    Blink deep-links: pre-built txs delivered as push notifications
+                    In-app browser detection: mobile-optimized layout auto-rendered
+                    Transaction simulation: balance changes shown before user signs
+WHY REQUIRED
+The "while you sleep" promise requires mobile push delivery.
+                    Blink = user sees pre-built tx in Solflare → 1 tap to execute.
+                    Without Solflare notifications, Notify mode is unusable at night / on mobile.
+BREAKS IF REMOVED
+Mobile notification delivery breaks.
+                    Notify mode becomes "check browser tab" — core narrative collapses.
+DEPTH VERDICT
+NOTIFICATION-CRITICAL — deeplink push is what makes automation trustworthy
+03  
+ACTIVITY LOOP
+The Loop — What Repeats
+STEP
+EVENT
+01
+User opens Kamino position → enters health dashboard → sees risk → registers protection [on-chain write]
+02
+Market price moves → Quicknode Streams webhook fires → keeper recalculates health [event]
+03
+Health > threshold → nothing happens → monitoring continues [no tx]
+04
+Health < threshold → keeper constructs atomic 3-ix tx → DFlow swap + Kamino repay + Aegis event [on-chain write]
+05
+Health recovers → user receives Solflare notification → sees gauge animate → trust increases [retention]
+06
+User opens another Kamino position → registers new protection → loop restarts [on-chain write]
+07
+User shares "Aegis saved me $X" → new user discovers → registers protection [growth]
+Why Users Return
+VOLATILE DAY  →  new protection events fire  →  activity feed updates  →  unprotected users see it  →  register
+NEW POSITION  →  requires new protection setup  →  product usage scales with user DeFi activity
+DFlow SAVINGS →  cumulative total shown in settings  →  "Aegis saved you $214" = retention lock-in
+ONCE PROTECTED → user never cancels (emotional anchor: "it saved me once")
+04  
+DEMO FLOW  [2:00 EXACT]
+Every step uses real mainnet data. No simulations. No localhost.
+TIME
+ACTOR
+ACTION
+ON-CHAIN / VISIBLE RESULT
+0:00–0:12
+USER
+Open aegis.protocol
+Connect Solflare wallet
+Kamino positions load via Quicknode RPC
+Health gauges animate into place
+Real collateral/borrow values shown
+0:12–0:22
+USER
+Click "Set Protection"
+on SOL/USDC position
+Modal opens with health gauge
+Threshold slider: 1.4x
+Mode: Partial Repay 20%
+0:22–0:38
+USER
+Click "Activate"
+Sign in Solflare
+TX: register_protection instruction
+UserProtectionConfig PDA created
+Shield badge appears on position card
+Solana Explorer: PDA visible
+0:38–1:00
+SYSTEM
+Quicknode Streams fires
+price drop detected
+Keeper recalculates health: 1.37
+Below threshold of 1.40
+Protection queued immediately
+1:00–1:18
+SYSTEM
+Keeper builds + sends
+atomic 3-ix transaction
+DFlow swap: SOL → USDC (MEV-protected)
+Kamino repayObligationLiquidity
+Aegis recordProtectionEvent
+All 3 in one tx — Solana Explorer visible
+1:18–1:35
+SYSTEM
+TX confirms
+(~2 seconds on Solana)
+Health gauge: 1.37 → 1.68 (animated)
+Activity feed: new row appears
+"Protected $1,240 | DFlow saved $18.40"
+ProtectionEvent PDA on-chain
+1:35–1:48
+SYSTEM
+Solflare notification
+arrives on phone
+Push: "Position protected — health 1.68"
+Show phone receiving notification live
+Tap → Solflare opens position detail
+1:48–2:00
+JUDGE
+Verify on Solana Explorer
+GlobalConfig: total_protections = N
+total_value_protected = $X
+ProtectionEvent account: health_before/after
+All data publicly queryable — no trust needed
+05  
+SIMPLIFICATION — MVP SCOPE
+Cut anything that does not create transactions, improve demo impact, or deepen integration.
+STATUS
+FEATURE
+REASON
+CUT
+Simulation / backtest panel
+No transaction. No state change. Zero on-chain proof. Adds build time with no demo value.
+CUT
+CollateralBoost protection mode
+Adds code complexity. PartialRepay covers 90% of use cases. Add post-hackathon.
+CUT
+Settings page (full)
+Reduce to single notification toggle only. Rest is post-MVP.
+CUT
+Social sharing card
+Zero transaction. Zero state change. Zero demo impact.
+CUT
+CSV export
+Zero transaction. Zero state change. Zero demo impact.
+CUT
+Email notification fallback
+Weakens Solflare integration story. Solflare Blink is the primary + only path.
+CUT
+Jupiter swap fallback (silent)
+Makes DFlow optional. Demotes DFlow to optional = shallow integration. Remove.
+CUT
+Multi-wallet support
+Adds complexity. Single wallet focus makes demo cleaner.
+KEEP
+register_protection (A1)
+Core on-chain action. Creates UserProtectionConfig PDA. Load-bearing.
+KEEP
+update_protection (A2)
+On-chain mutation. Shows protocol is live and interactive.
+KEEP
+deactivate_protection (A3)
+On-chain write. Proves keeper respects on-chain state.
+KEEP
+Keeper auto-execution (A4)
+The entire product value. 3-ix atomic tx. Real on-chain proof.
+KEEP
+Solflare Blink notification (A5)
+Proof of mobile-native UX. Demo anchor point.
+KEEP
+Health gauge component
+Highest visual impact per pixel. Only memorable UI in DeFi hackathon.
+KEEP
+Activity feed
+Public on-chain proof. Judges can verify independently.
+KEEP
+DFlow savings per event
+Only concrete, per-event proof of DFlow integration depth.
+KEEP
+GlobalConfig on-chain stats
+Judges query directly on Solana Explorer. No trust required.
+MVP: 4 on-chain instructions + 1 keeper + 1 health gauge + 1 activity feed.  Nothing else ships first.
